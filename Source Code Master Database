@@ -1,0 +1,162 @@
+-- =========================================================================
+-- SMARTSTORE INVENTORY SYSTEM - MASTER DATABASE SCRIPT (DDL, DML & ROUTINES)
+-- =========================================================================
+
+DROP DATABASE IF EXISTS smartstore_db;
+CREATE DATABASE smartstore_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE smartstore_db;
+
+-- 1. PEMBUATAN TABEL RELASIONAL (STANDAR BCNF & INTEGRITAS REFERENSIAL)
+CREATE TABLE kategori (
+    id_kategori INT NOT NULL,
+    nama_kategori VARCHAR(100) NOT NULL,
+    PRIMARY KEY (id_kategori)
+) ENGINE=InnoDB;
+
+CREATE TABLE supplier (
+    id_supplier INT NOT NULL,
+    nama_supplier VARCHAR(100) NOT NULL,
+    kontak VARCHAR(50) NOT NULL,
+    nomor_telepon VARCHAR(20) NOT NULL,
+    PRIMARY KEY (id_supplier)
+) ENGINE=InnoDB;
+
+CREATE TABLE produk (
+    id_produk INT NOT NULL,
+    nama_produk VARCHAR(100) NOT NULL,
+    sku VARCHAR(50) NOT NULL,
+    harga_beli DECIMAL(12,2) NOT NULL,
+    harga_jual DECIMAL(12,2) NOT NULL,
+    stok_minimal INT NOT NULL DEFAULT 5,
+    stok_aktual INT NOT NULL DEFAULT 0,
+    id_kategori INT NOT NULL,
+    PRIMARY KEY (id_produk),
+    UNIQUE KEY uq_produk_sku (sku),
+    CONSTRAINT fk_produk_kategori FOREIGN KEY (id_kategori)
+        REFERENCES kategori(id_kategori)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_produk_harga CHECK (harga_beli >= 0 AND harga_jual >= harga_beli),
+    CONSTRAINT chk_produk_stok CHECK (stok_minimal >= 0 AND stok_aktual >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE transaksi_stok (
+    id_transaksi INT NOT NULL,
+    id_produk INT NOT NULL,
+    id_supplier INT NOT NULL,
+    jenis_transaksi ENUM('masuk', 'keluar') NOT NULL,
+    jumlah INT NOT NULL,
+    waktu_transaksi DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_transaksi),
+    CONSTRAINT fk_transaksi_produk FOREIGN KEY (id_produk)
+        REFERENCES produk(id_produk)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_transaksi_supplier FOREIGN KEY (id_supplier)
+        REFERENCES supplier(id_supplier)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_transaksi_jumlah CHECK (jumlah > 0)
+) ENGINE=InnoDB;
+
+-- 2. PENGISIAN DATA MASTER & TRANSAKSI TERBARU
+INSERT INTO kategori (id_kategori, nama_kategori) VALUES
+(1, 'Makanan'),
+(2, 'Minuman'),
+(3, 'Alat Tulis'),
+(4, 'Kebersihan');
+
+INSERT INTO supplier (id_supplier, nama_supplier, kontak, nomor_telepon) VALUES
+(1, 'PT BUDI LUHUR', 'Jerry', '081987123654'),
+(2, 'CV ANDRA AMERTA', 'Pratama', '089462143867'),
+(3, 'PT YUKTI SAHAKARYA', 'Dwi', '087456372891'),
+(4, 'PT YAHA SAKARAYU', 'dika', '087456372892');
+
+INSERT INTO produk (id_produk, nama_produk, sku, harga_beli, harga_jual, stok_minimal, stok_aktual, id_kategori) VALUES
+(101, 'Mie Telur', 'MKN101', 3000.00, 3500.00, 30, 35, 1),
+(102, 'Teh Josjis', 'MNM102', 4000.00, 5000.00, 25, 55, 2),
+(103, 'Pulpen Soepir', 'ALT103', 3500.00, 4500.00, 45, 65, 3),
+(104, 'Pembersih Lantai', 'KBH104', 12000.00, 18000.00, 15, 40, 4),
+(105, 'Susu Kotak', 'MNM105', 4500.00, 6000.00, 20, 50, 2);
+
+INSERT INTO transaksi_stok (id_transaksi, id_produk, id_supplier, jenis_transaksi, jumlah, waktu_transaksi) VALUES
+(1, 102, 2, 'masuk', 40, '2026-11-14 14:33:29'),
+(2, 101, 3, 'masuk', 10, '2026-12-03 21:38:45'),
+(3, 101, 3, 'masuk', 10, '2026-11-14 14:33:29'),
+(4, 101, 3, 'masuk', 15, '2026-12-02 15:05:05'),
+(5, 102, 2, 'keluar', 10, '2026-12-02 15:06:15'),
+(6, 102, 2, 'keluar', 10, '2026-12-04 10:29:11');
+
+-- 3. PEMBUATAN VIEW (DASHBOARD)
+CREATE OR REPLACE VIEW V_StokMenipis AS
+SELECT
+    p.id_produk,
+    p.sku,
+    p.nama_produk,
+    k.nama_kategori,
+    p.stok_minimal,
+    p.stok_aktual,
+    (p.stok_minimal - p.stok_aktual) AS jumlah_kekurangan
+FROM produk p
+JOIN kategori k ON p.id_kategori = k.id_kategori
+WHERE p.stok_aktual <= p.stok_minimal;
+
+CREATE OR REPLACE VIEW V_TotalAset AS
+SELECT
+    k.id_kategori,
+    k.nama_kategori,
+    COUNT(p.id_produk) AS jumlah_jenis_produk,
+    COALESCE(SUM(p.stok_aktual), 0) AS total_unit_stok,
+    COALESCE(SUM(p.harga_beli * p.stok_aktual), 0.00) AS total_nilai_modal,
+    COALESCE(SUM(p.harga_jual * p.stok_aktual), 0.00) AS estimasi_nilai_jual
+FROM kategori k
+LEFT JOIN produk p ON k.id_kategori = p.id_kategori
+GROUP BY k.id_kategori, k.nama_kategori;
+
+-- 4. PEMBUATAN STORED PROCEDURE, STORED FUNCTION, DAN TRIGGER
+DELIMITER $$
+
+CREATE PROCEDURE SP_TambahStok(
+    IN p_id_transaksi INT,
+    IN p_id_produk INT,
+    IN p_id_supplier INT,
+    IN p_jumlah INT
+)
+BEGIN
+    IF p_jumlah <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jumlah restock harus lebih dari 0';
+    END IF;
+
+    INSERT INTO transaksi_stok (id_transaksi, id_produk, id_supplier, jenis_transaksi, jumlah, waktu_transaksi)
+    VALUES (p_id_transaksi, p_id_produk, p_id_supplier, 'masuk', p_jumlah, NOW());
+END$$
+
+CREATE FUNCTION FN_HitungTotalNilaiAset(p_id_kategori INT)
+RETURNS DECIMAL(15,2)
+DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_total DECIMAL(15,2);
+    SELECT COALESCE(SUM(harga_beli * stok_aktual), 0.00)
+    INTO v_total
+    FROM produk
+    WHERE id_kategori = p_id_kategori;
+    RETURN v_total;
+END$$
+
+CREATE TRIGGER TR_UpdateStokTransaksi
+AFTER INSERT ON transaksi_stok
+FOR EACH ROW
+BEGIN
+    IF NEW.jenis_transaksi = 'masuk' THEN
+        UPDATE produk
+        SET stok_aktual = stok_aktual + NEW.jumlah
+        WHERE id_produk = NEW.id_produk;
+    ELSEIF NEW.jenis_transaksi = 'keluar' THEN
+        UPDATE produk
+        SET stok_aktual = stok_aktual - NEW.jumlah
+        WHERE id_produk = NEW.id_produk;
+    END IF;
+END$$
+
+DELIMITER ;
