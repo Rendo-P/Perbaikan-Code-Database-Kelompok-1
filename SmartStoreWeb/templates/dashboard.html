@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .dash-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; max-width: 780px; margin: 0 auto 32px auto; }
+    .dash-card {
+        background-color: #FF7A1A; border-radius: 26px; padding: 26px 32px;
+        color: #fff; text-decoration: none; display: flex; align-items: center; gap: 22px;
+        transition: transform 0.15s;
+    }
+    .dash-card:hover { transform: translateY(-3px); }
+    .dash-card .icon { font-size: 54px; }
+    .dash-card h3 { font-size: 32px; font-weight: 500; line-height: 1.1; }
+    .dash-card p { font-size: 16px; margin-top: 4px; opacity: 0.95; }
+</style>
+
+<div class="page-header">
+    <h1>Dashboard</h1>
+</div>
+
+<div class="dash-cards">
+    <a href="{{ url_for('kategori') }}" class="dash-card">
+        <div class="icon">🔍</div>
+        <div><h3>Kategori</h3><p>{{ counts.kategori }} Kategori</p></div>
+    </a>
+    <a href="{{ url_for('produk') }}" class="dash-card">
+        <div class="icon">📦</div>
+        <div><h3>Produk</h3><p>{{ counts.produk }} Produk</p></div>
+    </a>
+    <a href="{{ url_for('supplier') }}" class="dash-card">
+        <div class="icon">🚚</div>
+        <div><h3>Supplier</h3><p>{{ counts.supplier }} Supplier</p></div>
+    </a>
+    <a href="{{ url_for('transaksi') }}" class="dash-card">
+        <div class="icon">🧾</div>
+        <div><h3>Transaksi</h3><p>{{ counts.transaksi }} Transaksi</p></div>
+    </a>
+</div>
+
+<div class="blue-box full header-banner">
+    <h2>Peringatan Stok Menipis</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>SKU</th>
+                <th>Produk</th>
+                <th>Kategori</th>
+                <th>Stok Minimal</th>
+                <th>Stok Aktual</th>
+                <th>Kekurangan</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if stok_menipis %}
+                {% for row in stok_menipis %}
+                <tr>
+                    <td>{{ row.sku }}</td>
+                    <td>{{ row.nama_produk }}</td>
+                    <td>{{ row.nama_kategori }}</td>
+                    <td>{{ row.stok_minimal }}</td>
+                    <td>{{ row.stok_aktual }}</td>
+                    <td style="color: #dc3545; font-weight: 700;">{{ row.jumlah_kekurangan }}</td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr><td colspan="6">Semua stok produk dalam kondisi aman (di atas batas minimal).</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div class="blue-box full header-banner">
+    <h2>Total Aset Inventaris</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Kategori</th>
+                <th>Jumlah Produk</th>
+                <th>Total Stok</th>
+                <th>Total Nilai Modal</th>
+                <th>Estimasi Nilai Jual</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in total_aset %}
+            <tr>
+                <td>{{ row.nama_kategori }}</td>
+                <td>{{ row.jumlah_jenis_produk }}</td>
+                <td>{{ row.total_unit_stok }}</td>
+                <td>Rp {{ "{:,.2f}".format(row.total_nilai_modal or 0) }}</td>
+                <td>Rp {{ "{:,.2f}".format(row.estimasi_nilai_jual or 0) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

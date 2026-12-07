@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .trx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 36px; }
+    .text-masuk { font-weight: 700; color: #28a745; }
+    .text-keluar { font-weight: 700; color: #dc3545; }
+</style>
+
+<div class="page-header">
+    <a href="{{ url_for('dashboard') }}" class="back-btn">⬅</a>
+    <h1>Transaksi</h1>
+</div>
+
+<div class="orange-card wide">
+    <form method="POST" action="{{ url_for('transaksi') }}">
+        <div class="trx-grid">
+            <div>
+                <div class="form-group">
+                    <label>ID Transaksi</label>
+                    <input type="number" name="id_transaksi" placeholder="Ketikan" required>
+                </div>
+                <div class="form-group">
+                    <label>Produk</label>
+                    <select name="id_produk" required>
+                        <option value="" disabled selected>Pilihan</option>
+                        {% for p in produk_list %}
+                        <option value="{{ p.id_produk }}">{{ p.id_produk }} - {{ p.nama_produk }} (Stok: {{ p.stok_aktual }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Supplier</label>
+                    <select name="id_supplier" required>
+                        <option value="" disabled selected>Pilihan</option>
+                        {% for s in supplier_list %}
+                        <option value="{{ s.id_supplier }}">{{ s.id_supplier }} - {{ s.nama_supplier }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; justify-content:space-between;">
+                <div>
+                    <div class="form-group">
+                        <label>Jenis Transaksi</label>
+                        <select name="jenis_transaksi" required>
+                            <option value="" disabled selected>Pilihan</option>
+                            <option value="masuk">masuk (Restock Barang)</option>
+                            <option value="keluar">keluar (Penjualan / Barang Keluar)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Jumlah</label>
+                        <input type="number" name="jumlah" min="1" placeholder="Angka Bergulir" required>
+                    </div>
+                </div>
+                <div class="btn-row">
+                    <a href="{{ url_for('transaksi') }}" class="btn-pill btn-batal">Batal</a>
+                    <button type="submit" class="btn-pill btn-tambah">Tambah</button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="blue-box full" style="max-height: 360px; overflow-y: auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>ID Transaksi</th>
+                <th>ID Produk</th>
+                <th>ID Supplier</th>
+                <th>Jenis Transaksi</th>
+                <th>Jumlah</th>
+                <th>Waktu Transaksi</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td>{{ item.id_transaksi }}</td>
+                <td>{{ item.id_produk }} ({{ item.nama_produk }})</td>
+                <td>{{ item.id_supplier }} ({{ item.nama_supplier }})</td>
+                <td class="{{ 'text-masuk' if item.jenis_transaksi == 'masuk' else 'text-keluar' }}">
+                    {{ item.jenis_transaksi }}
+                </td>
+                <td>{{ item.jumlah }}</td>
+                <td>{{ item.waktu_transaksi }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

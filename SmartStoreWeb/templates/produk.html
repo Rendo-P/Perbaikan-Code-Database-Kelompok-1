@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+    <a href="{{ url_for('dashboard') }}" class="back-btn">⬅</a>
+    <h1>Produk</h1>
+</div>
+
+<div class="split-grid">
+    <div class="orange-card">
+        <form method="POST" action="{{ url_for('produk') }}">
+            <input type="hidden" name="mode" value="{{ 'edit' if edit_item else 'create' }}">
+            <div class="form-group">
+                <label>ID Produk</label>
+                <input type="number" name="id_produk" placeholder="Ketikan" required
+                       value="{{ edit_item.id_produk if edit_item else '' }}"
+                       {{ 'readonly' if edit_item else '' }}>
+            </div>
+            <div class="form-group">
+                <label>Kategori</label>
+                <select name="id_kategori" required>
+                    <option value="" disabled {{ 'selected' if not edit_item else '' }}>Pilihan</option>
+                    {% for k in kategori_list %}
+                    <option value="{{ k.id_kategori }}" {{ 'selected' if edit_item and edit_item.id_kategori == k.id_kategori else '' }}>
+                        {{ k.id_kategori }} - {{ k.nama_kategori }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Nama Produk</label>
+                <input type="text" name="nama_produk" placeholder="Ketikan" required
+                       value="{{ edit_item.nama_produk if edit_item else '' }}">
+            </div>
+            <div class="form-group">
+                <label>SKU</label>
+                <input type="text" name="sku" placeholder="Ketikan" required
+                       value="{{ edit_item.sku if edit_item else '' }}">
+            </div>
+            <div class="form-group">
+                <label>Harga Beli</label>
+                <input type="number" step="0.01" name="harga_beli" placeholder="Ketikan" required
+                       value="{{ edit_item.harga_beli if edit_item else '' }}">
+            </div>
+            <div class="form-group">
+                <label>Harga Jual</label>
+                <input type="number" step="0.01" name="harga_jual" placeholder="Ketikan" required
+                       value="{{ edit_item.harga_jual if edit_item else '' }}">
+            </div>
+            <div class="form-group">
+                <label>Stok</label>
+                <div class="stok-row">
+                    <div style="flex:1;">
+                        <small>Minimal</small>
+                        <input type="number" name="stok_minimal" placeholder="Ketikan" required
+                               value="{{ edit_item.stok_minimal if edit_item else '' }}">
+                    </div>
+                    <span style="font-weight:800; margin-top:18px;">—</span>
+                    <div style="flex:1;">
+                        <small>Aktual</small>
+                        <input type="number" name="stok_aktual" placeholder="Ketikan" required
+                               value="{{ edit_item.stok_aktual if edit_item else '' }}">
+                    </div>
+                </div>
+            </div>
+            <div class="btn-row">
+                <a href="{{ url_for('produk') }}" class="btn-pill btn-batal">Batal</a>
+                <button type="submit" class="btn-pill btn-tambah">
+                    {{ 'Simpan Update' if edit_item else 'Tambah' }}
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="blue-box">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID Produk</th>
+                    <th>Kategori</th>
+                    <th>Nama Produk</th>
+                    <th>SKU</th>
+                    <th>Harga Beli</th>
+                    <th>Harga Jual</th>
+                    <th>Stok Min</th>
+                    <th>Stok Aktual</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>{{ item.id_produk }}</td>
+                    <td>{{ item.nama_kategori }}</td>
+                    <td>{{ item.nama_produk }}</td>
+                    <td>{{ item.sku }}</td>
+                    <td>Rp {{ "{:,.2f}".format(item.harga_beli) }}</td>
+                    <td>Rp {{ "{:,.2f}".format(item.harga_jual) }}</td>
+                    <td>{{ item.stok_minimal }}</td>
+                    <td>{{ item.stok_aktual }}</td>
+                    <td>
+                        <div class="aksi-wrap">
+                            <a href="{{ url_for('produk', edit=item.id_produk) }}" class="btn-sm btn-edit">Edit</a>
+                            <form method="POST" action="{{ url_for('delete_produk', id_produk=item.id_produk) }}"
+                                  onsubmit="return confirm('Yakin ingin menghapus produk ini?');">
+                                <button type="submit" class="btn-sm btn-hapus">Hapus</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
